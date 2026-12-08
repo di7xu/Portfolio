@@ -40,7 +40,6 @@ function getStorageLabel(mode: StorageMode): string {
 const Admin = () => {
   const { portfolio, storageMode, savePortfolio, resetPortfolio } = usePortfolio();
 
-  const [authLoading, setAuthLoading] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [verifiedUser, setVerifiedUser] = useState<VerifiedUser | null>(null);
@@ -83,29 +82,9 @@ const Admin = () => {
     }
   }, [portfolio, hasUnsavedChanges]);
 
-  // Check existing session on mount
+  // Clear any legacy cookie on mount so every visit to /admin strictly requires fresh 2-step auth
   useEffect(() => {
-    let cancelled = false;
-    async function checkSession() {
-      try {
-        const sessRes = await fetch("/api/auth/session", { credentials: "include" });
-        if (!cancelled && sessRes.ok) {
-          const sess = await sessRes.json();
-          if (sess?.authenticated && sess?.user) {
-            setAuthenticated(true);
-            setVerifiedUser(sess.user);
-          }
-        }
-      } catch {
-        // Ignore network errors
-      } finally {
-        if (!cancelled) setAuthLoading(false);
-      }
-    }
-    void checkSession();
-    return () => {
-      cancelled = true;
-    };
+    void fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => {});
   }, []);
 
   // Load Authenticator QR/secret once authenticated so backup devices can be paired anytime
@@ -244,6 +223,13 @@ const Admin = () => {
     const result = await savePortfolio(draft, sessionToken);
     setIsSaving(false);
     if (!result.ok) {
+      if (result.error?.toLowerCase().includes("unauthorized")) {
+        setAuthenticated(false);
+        setSessionToken(null);
+        setStep1Token(null);
+        setAuthError("Session expired. Please verify Password and Authenticator code again.");
+        return;
+      }
       setSaveStatus({ type: "error", text: result.error || "Failed to save changes." });
       return;
     }
@@ -504,11 +490,7 @@ const Admin = () => {
         )}
       </header>
 
-      {authLoading ? (
-        <main className="admin-auth-shell">
-          <p className="admin-auth-desc">Checking verification session…</p>
-        </main>
-      ) : !authenticated ? (
+      {!authenticated ? (
         <main className="admin-auth-shell">
           <nav aria-label="Verification progress">
             <ol className="admin-progress-list">

@@ -1,5 +1,5 @@
 import {
-  buildSessionCookie,
+  clearSessionCookie,
   readJsonBody,
   sendJson,
   signToken,
@@ -27,17 +27,18 @@ export default async function handler(req, res) {
       });
     }
 
-    const ttlSeconds = 60 * 60 * 12;
+    // Short-lived (30 min) in-memory token only — never persisted in a long-lived cookie
+    const ttlSeconds = 60 * 30;
     const sessionToken = signToken(
       {
         stage: 'admin_session',
         role: 'owner',
-        authMethod: 'password+totp',
+        authMethod: 'Password + Authenticator',
       },
       ttlSeconds
     );
 
-    res.setHeader('Set-Cookie', buildSessionCookie(sessionToken, req, ttlSeconds));
+    res.setHeader('Set-Cookie', clearSessionCookie(req));
 
     return sendJson(res, 200, {
       authenticated: true,
@@ -45,7 +46,7 @@ export default async function handler(req, res) {
       expiresAt: new Date(Date.now() + ttlSeconds * 1000).toISOString(),
       user: {
         name: 'Dilip Kumar',
-        authMethod: 'Password + Authenticator (TOTP)',
+        authMethod: 'Password + Authenticator',
       },
     });
   } catch (err) {
