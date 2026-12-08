@@ -13,9 +13,8 @@ export default async function handler(req, res) {
   return sendJson(res, 200, {
     authenticated: true,
     user: {
-      email: session.email,
-      name: session.name,
-      picture: session.picture,
+      name: 'Dilip Kumar',
+      authMethod: session.authMethod || 'Password + Authenticator (TOTP)',
     },
     expiresAt: new Date(session.exp * 1000).toISOString(),
   });

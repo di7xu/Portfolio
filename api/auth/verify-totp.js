@@ -3,8 +3,8 @@ import {
   readJsonBody,
   sendJson,
   signToken,
-  verifyAdminPassword,
   verifyToken,
+  verifyTotpCode,
 } from '../_lib/auth.js';
 
 export default async function handler(req, res) {
@@ -14,16 +14,16 @@ export default async function handler(req, res) {
 
   try {
     const body = await readJsonBody(req);
-    const step1 = verifyToken(body?.step1Token, 'step1');
+    const step1 = verifyToken(body?.step1Token, 'step1_password');
     if (!step1) {
       return sendJson(res, 401, {
-        error: 'Step 1 (Google Authentication) expired or missing. Please sign in with Google again.',
+        error: 'Step 1 (Password) expired or missing. Please verify your password again.',
       });
     }
 
-    if (!verifyAdminPassword(body?.password)) {
+    if (!verifyTotpCode(body?.code)) {
       return sendJson(res, 401, {
-        error: 'Incorrect secondary password. Access denied.',
+        error: 'Invalid or expired 6-digit Authenticator code. Please try the current code.',
       });
     }
 
@@ -31,9 +31,8 @@ export default async function handler(req, res) {
     const sessionToken = signToken(
       {
         stage: 'admin_session',
-        email: step1.email,
-        name: step1.name,
-        picture: step1.picture,
+        role: 'owner',
+        authMethod: 'password+totp',
       },
       ttlSeconds
     );
@@ -45,14 +44,13 @@ export default async function handler(req, res) {
       token: sessionToken,
       expiresAt: new Date(Date.now() + ttlSeconds * 1000).toISOString(),
       user: {
-        email: step1.email,
-        name: step1.name,
-        picture: step1.picture,
+        name: 'Dilip Kumar',
+        authMethod: 'Password + Authenticator (TOTP)',
       },
     });
   } catch (err) {
     return sendJson(res, err.statusCode || 400, {
-      error: err.message || 'Password verification failed.',
+      error: err.message || 'Authenticator verification failed.',
     });
   }
 }

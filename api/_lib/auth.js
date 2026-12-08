@@ -4,6 +4,103 @@ import crypto from 'crypto';
 const DEFAULT_PASSWORD_HASH = '4fa83e1e46528a4f6bf03c6f90babcce55ae1789b315a7dd5c4d8770540e26f8';
 export const SESSION_COOKIE_NAME = 'portfolio_admin_session';
 
+const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+export function base32Encode(buffer) {
+  let bits = 0;
+  let value = 0;
+  let output = '';
+  for (let i = 0; i < buffer.length; i++) {
+    value = (value << 8) | buffer[i];
+    bits += 8;
+    while (bits >= 5) {
+      output += BASE32_ALPHABET[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) {
+    output += BASE32_ALPHABET[(value << (5 - bits)) & 31];
+  }
+  return output;
+}
+
+export function base32Decode(base32) {
+  const cleaned = String(base32 || '')
+    .toUpperCase()
+    .replace(/[^A-Z2-7]/g, '');
+  let bits = 0;
+  let value = 0;
+  const bytes = [];
+  for (let i = 0; i < cleaned.length; i++) {
+    const idx = BASE32_ALPHABET.indexOf(cleaned[i]);
+    if (idx === -1) continue;
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) {
+      bytes.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+  return Buffer.from(bytes);
+}
+
+export function getTotpSecretBase32() {
+  const envSecret = (process.env.ADMIN_TOTP_SECRET || '').trim().toUpperCase().replace(/[^A-Z2-7]/g, '');
+  if (envSecret.length >= 16) {
+    return envSecret;
+  }
+  const derived = crypto
+    .createHash('sha256')
+    .update(`${DEFAULT_PASSWORD_HASH}:dilip-portfolio-totp-v1`)
+    .digest()
+    .subarray(0, 20);
+  return base32Encode(derived);
+}
+
+export function getOtpAuthUri(accountName = 'DilipKumar') {
+  const issuer = 'DilipPortfolio';
+  const secret = getTotpSecretBase32();
+  const label = `${encodeURIComponent(issuer)}:${encodeURIComponent(accountName)}`;
+  return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
+}
+
+export function generateTotpCode(counterStep) {
+  const secretBytes = base32Decode(getTotpSecretBase32());
+  const counterBuf = Buffer.alloc(8);
+  const high = Math.floor(counterStep / 0x100000000);
+  const low = counterStep >>> 0;
+  counterBuf.writeUInt32BE(high, 0);
+  counterBuf.writeUInt32BE(low, 4);
+
+  const hmac = crypto.createHmac('sha1', secretBytes).update(counterBuf).digest();
+  const offset = hmac[hmac.length - 1] & 0x0f;
+  const binary =
+    ((hmac[offset] & 0x7f) << 24) |
+    ((hmac[offset + 1] & 0xff) << 16) |
+    ((hmac[offset + 2] & 0xff) << 8) |
+    (hmac[offset + 3] & 0xff);
+
+  return String(binary % 1000000).padStart(6, '0');
+}
+
+export function verifyTotpCode(candidateCode, windowSteps = 1) {
+  const cleaned = String(candidateCode || '').replace(/\s+/g, '');
+  if (!/^\d{6}$/.test(cleaned)) {
+    return false;
+  }
+  const currentStep = Math.floor(Date.now() / 1000 / 30);
+  const candidateBuf = Buffer.from(cleaned);
+
+  for (let delta = -windowSteps; delta <= windowSteps; delta++) {
+    const expected = generateTotpCode(currentStep + delta);
+    const expectedBuf = Buffer.from(expected);
+    if (candidateBuf.length === expectedBuf.length && crypto.timingSafeEqual(candidateBuf, expectedBuf)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function getSessionSecret() {
   const envSecret = process.env.ADMIN_SESSION_SECRET || process.env.SESSION_SECRET;
   if (envSecret && envSecret.trim().length >= 16) {
@@ -13,18 +110,6 @@ function getSessionSecret() {
     .createHash('sha256')
     .update(`${DEFAULT_PASSWORD_HASH}:${process.env.GROQ_API_KEY || 'local'}:portfolio-session-v1`)
     .digest();
-}
-
-export function getGoogleClientId() {
-  return (process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID || '').trim();
-}
-
-export function getAllowedEmails() {
-  const raw = process.env.ADMIN_ALLOWED_EMAILS || process.env.ADMIN_ALLOWED_EMAIL || '';
-  return raw
-    .split(',')
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean);
 }
 
 export function sha256Hex(value) {
@@ -145,61 +230,6 @@ export function buildSessionCookie(token, req, maxAgeSeconds = 60 * 60 * 12) {
 
 export function clearSessionCookie(req) {
   return buildSessionCookie('', req, 0);
-}
-
-export async function verifyGoogleIdToken(credential) {
-  const clientId = getGoogleClientId();
-  if (!clientId) {
-    const err = new Error('Google OAuth Client ID is not configured on the server.');
-    err.statusCode = 503;
-    throw err;
-  }
-
-  if (typeof credential !== 'string' || credential.length < 20) {
-    const err = new Error('Missing or malformed Google credential.');
-    err.statusCode = 400;
-    throw err;
-  }
-
-  const response = await fetch(
-    `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
-  );
-  const info = await response.json().catch(() => null);
-
-  if (!response.ok || !info || info.error) {
-    const err = new Error(info?.error_description || 'Invalid or expired Google ID token.');
-    err.statusCode = 401;
-    throw err;
-  }
-
-  const validIssuer = info.iss === 'accounts.google.com' || info.iss === 'https://accounts.google.com';
-  if (!validIssuer || info.aud !== clientId) {
-    const err = new Error('Google token audience or issuer mismatch.');
-    err.statusCode = 401;
-    throw err;
-  }
-
-  const isEmailVerified = info.email_verified === true || info.email_verified === 'true';
-  if (!isEmailVerified || !info.email) {
-    const err = new Error('Google account email is not verified.');
-    err.statusCode = 403;
-    throw err;
-  }
-
-  const email = String(info.email).toLowerCase();
-  const allowedEmails = getAllowedEmails();
-  if (allowedEmails.length > 0 && !allowedEmails.includes(email)) {
-    const err = new Error(`Access denied for ${email}. Only authorized owner Gmail accounts are permitted.`);
-    err.statusCode = 403;
-    throw err;
-  }
-
-  return {
-    email,
-    name: info.name || email.split('@')[0],
-    picture: info.picture || '',
-    sub: info.sub || '',
-  };
 }
 
 export async function readJsonBody(req) {

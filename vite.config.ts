@@ -1,8 +1,9 @@
 import { defineConfig, loadEnv, Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import authConfigHandler from "./api/auth/config.js";
-import authGoogleHandler from "./api/auth/google.js";
-import authVerifyPasswordHandler from "./api/auth/verify-password.js";
+import authPasswordHandler from "./api/auth/password.js";
+import authVerifyTotpHandler from "./api/auth/verify-totp.js";
+import authTotpSetupHandler from "./api/auth/totp-setup.js";
 import authSessionHandler from "./api/auth/session.js";
 import authLogoutHandler from "./api/auth/logout.js";
 import portfolioHandler from "./api/portfolio.js";
@@ -13,10 +14,7 @@ function localApiPlugin(env: Record<string, string>): Plugin {
 
   // Sync loaded .env variables into process.env for local API handlers
   const passthroughKeys = [
-    "GOOGLE_CLIENT_ID",
-    "VITE_GOOGLE_CLIENT_ID",
-    "ADMIN_ALLOWED_EMAILS",
-    "ADMIN_ALLOWED_EMAIL",
+    "ADMIN_TOTP_SECRET",
     "ADMIN_SESSION_SECRET",
     "ADMIN_PASSWORD_HASH",
     "ADMIN_PASSWORD",
@@ -35,8 +33,9 @@ function localApiPlugin(env: Record<string, string>): Plugin {
     name: "local-portfolio-api",
     configureServer(server) {
       server.middlewares.use("/api/auth/config", (req, res) => void authConfigHandler(req, res));
-      server.middlewares.use("/api/auth/google", (req, res) => void authGoogleHandler(req, res));
-      server.middlewares.use("/api/auth/verify-password", (req, res) => void authVerifyPasswordHandler(req, res));
+      server.middlewares.use("/api/auth/password", (req, res) => void authPasswordHandler(req, res));
+      server.middlewares.use("/api/auth/verify-totp", (req, res) => void authVerifyTotpHandler(req, res));
+      server.middlewares.use("/api/auth/totp-setup", (req, res) => void authTotpSetupHandler(req, res));
       server.middlewares.use("/api/auth/session", (req, res) => void authSessionHandler(req, res));
       server.middlewares.use("/api/auth/logout", (req, res) => void authLogoutHandler(req, res));
       server.middlewares.use("/api/portfolio", (req, res) => void portfolioHandler(req, res));

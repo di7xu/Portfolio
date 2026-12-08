@@ -1,43 +1,20 @@
-import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import QRCode from "qrcode";
 import { ExperienceItem, PortfolioData, ProjectItem, defaultConfig } from "../config";
 import { StorageMode, usePortfolio } from "../context/PortfolioContext";
 import "./Admin.css";
 
-declare global {
-  interface Window {
-    google?: {
-      accounts: {
-        id: {
-          initialize: (options: {
-            client_id: string;
-            callback: (response: { credential?: string }) => void;
-          }) => void;
-          renderButton: (
-            element: HTMLElement,
-            options: {
-              theme?: "outline" | "filled_blue" | "filled_black";
-              size?: "large" | "medium" | "small";
-              width?: number | string;
-              text?: string;
-            }
-          ) => void;
-        };
-      };
-    };
-  }
-}
-
 interface VerifiedUser {
-  email: string;
   name: string;
-  picture?: string;
+  authMethod: string;
 }
 
-interface AuthConfigResponse {
-  googleClientId: string;
-  emailRestricted: boolean;
-  storageMode: StorageMode;
+interface TotpSetupInfo {
+  issuer: string;
+  account: string;
+  secretBase32: string;
+  otpauthUri: string;
 }
 
 type AdminTab = "projects" | "profile" | "about" | "skills" | "career" | "contact";
@@ -64,12 +41,6 @@ const Admin = () => {
   const { portfolio, storageMode, savePortfolio, resetPortfolio } = usePortfolio();
 
   const [authLoading, setAuthLoading] = useState(true);
-  const [authConfig, setAuthConfig] = useState<AuthConfigResponse>({
-    googleClientId: (import.meta.env.VITE_GOOGLE_CLIENT_ID || "").trim(),
-    emailRestricted: false,
-    storageMode,
-  });
-
   const [authenticated, setAuthenticated] = useState(false);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [verifiedUser, setVerifiedUser] = useState<VerifiedUser | null>(null);
@@ -77,8 +48,13 @@ const Admin = () => {
 
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [totpCode, setTotpCode] = useState("");
   const [authError, setAuthError] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
+
+  const [totpSetup, setTotpSetup] = useState<TotpSetupInfo | null>(null);
+  const [totpQrDataUrl, setTotpQrDataUrl] = useState<string>("");
+  const [copiedSecret, setCopiedSecret] = useState(false);
 
   const [draft, setDraft] = useState<PortfolioData>(() => clonePortfolio(portfolio));
   const [activeTab, setActiveTab] = useState<AdminTab>("projects");
@@ -89,7 +65,6 @@ const Admin = () => {
   const [githubFetching, setGithubFetching] = useState(false);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
 
-  const googleBtnRef = useRef<HTMLDivElement | null>(null);
   const confirmDialogRef = useRef<HTMLDialogElement | null>(null);
 
   const hasUnsavedChanges = useMemo(
@@ -107,25 +82,12 @@ const Admin = () => {
     }
   }, [portfolio, hasUnsavedChanges]);
 
-  // Check existing session and Google Auth config
+  // Check existing session on mount
   useEffect(() => {
     let cancelled = false;
-    async function initAuth() {
+    async function checkSession() {
       try {
-        const [cfgRes, sessRes] = await Promise.all([
-          fetch("/api/auth/config", { credentials: "include" }),
-          fetch("/api/auth/session", { credentials: "include" }),
-        ]);
-
-        if (!cancelled && cfgRes.ok) {
-          const cfg = (await cfgRes.json()) as AuthConfigResponse;
-          setAuthConfig((prev) => ({
-            ...prev,
-            ...cfg,
-            googleClientId: cfg.googleClientId || prev.googleClientId,
-          }));
-        }
-
+        const sessRes = await fetch("/api/auth/session", { credentials: "include" });
         if (!cancelled && sessRes.ok) {
           const sess = await sessRes.json();
           if (sess?.authenticated && sess?.user) {
@@ -134,119 +96,113 @@ const Admin = () => {
           }
         }
       } catch {
-        // Ignore network initialization failure; UI shows retry/setup state
+        // Ignore network errors
       } finally {
         if (!cancelled) setAuthLoading(false);
       }
     }
-    void initAuth();
+    void checkSession();
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const handleGoogleCredential = useCallback(async (credential?: string) => {
-    if (!credential) {
-      setAuthError("Google sign-in did not return an ID token. Please try again.");
-      return;
-    }
-    setAuthBusy(true);
-    setAuthError("");
-    try {
-      const response = await fetch("/api/auth/google", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ credential }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || !data?.step1Verified) {
-        setAuthError(data?.error || "Google authentication failed.");
-        return;
-      }
-      setStep1Token(data.step1Token);
-      setVerifiedUser(data.user);
-      setPassword("");
-    } catch {
-      setAuthError("Network error verifying Google account.");
-    } finally {
-      setAuthBusy(false);
-    }
-  }, []);
-
-  // Load Google Identity Services script and render Step 1 button
+  // Load Authenticator QR/secret once authenticated so backup devices can be paired anytime
   useEffect(() => {
-    if (authLoading || authenticated || step1Token || !authConfig.googleClientId) {
+    if (!authenticated) {
+      setTotpSetup(null);
+      setTotpQrDataUrl("");
       return;
     }
-
-    const renderGoogleButton = () => {
-      if (!window.google?.accounts?.id || !googleBtnRef.current) return;
-      googleBtnRef.current.innerHTML = "";
-      window.google.accounts.id.initialize({
-        client_id: authConfig.googleClientId,
-        callback: (res) => {
-          void handleGoogleCredential(res.credential);
-        },
-      });
-      window.google.accounts.id.renderButton(googleBtnRef.current, {
-        theme: "filled_black",
-        size: "large",
-        width: 300,
-        text: "continue_with",
-      });
-    };
-
-    if (window.google?.accounts?.id) {
-      renderGoogleButton();
-      return;
+    let cancelled = false;
+    async function loadTotpSetup() {
+      try {
+        const headers: Record<string, string> = {};
+        if (sessionToken) {
+          headers.Authorization = `Bearer ${sessionToken}`;
+        }
+        const res = await fetch("/api/auth/totp-setup", {
+          credentials: "include",
+          headers,
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as TotpSetupInfo;
+        if (cancelled) return;
+        setTotpSetup(data);
+        const qrUrl = await QRCode.toDataURL(data.otpauthUri, {
+          width: 220,
+          margin: 1,
+          color: { dark: "#0b080c", light: "#ffffff" },
+        });
+        if (!cancelled) setTotpQrDataUrl(qrUrl);
+      } catch {
+        // Non-blocking
+      }
     }
-
-    const existingScript = document.querySelector<HTMLScriptElement>(
-      'script[src="https://accounts.google.com/gsi/client"]'
-    );
-    if (existingScript) {
-      existingScript.addEventListener("load", renderGoogleButton);
-      return () => existingScript.removeEventListener("load", renderGoogleButton);
-    }
-
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client";
-    script.async = true;
-    script.defer = true;
-    script.onload = renderGoogleButton;
-    document.head.appendChild(script);
-
+    void loadTotpSetup();
     return () => {
-      script.onload = null;
+      cancelled = true;
     };
-  }, [authLoading, authenticated, step1Token, authConfig.googleClientId, handleGoogleCredential]);
+  }, [authenticated, sessionToken]);
 
   const handlePasswordSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!step1Token || !password) return;
+    if (!password) return;
 
     setAuthBusy(true);
     setAuthError("");
     try {
-      const response = await fetch("/api/auth/verify-password", {
+      const response = await fetch("/api/auth/password", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ step1Token, password }),
+        body: JSON.stringify({ password }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data?.step1Verified) {
+        setAuthError(data?.error || "Password verification failed.");
+        return;
+      }
+      setStep1Token(data.step1Token);
+      setPassword("");
+      setTotpCode("");
+    } catch {
+      setAuthError("Network error verifying password.");
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleTotpSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const cleanedCode = totpCode.replace(/\s+/g, "");
+    if (!step1Token || !/^\d{6}$/.test(cleanedCode)) {
+      setAuthError("Please enter a valid 6-digit Authenticator code.");
+      return;
+    }
+
+    setAuthBusy(true);
+    setAuthError("");
+    try {
+      const response = await fetch("/api/auth/verify-totp", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ step1Token, code: cleanedCode }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data?.authenticated) {
-        setAuthError(data?.error || "Secondary password verification failed.");
+        setAuthError(data?.error || "Authenticator code verification failed.");
         return;
       }
       setAuthenticated(true);
       setSessionToken(data.token || null);
-      setVerifiedUser(data.user || verifiedUser);
-      setPassword("");
+      setVerifiedUser(data.user || { name: "Dilip Kumar", authMethod: "Password + Authenticator" });
+      setTotpCode("");
+      setStep1Token(null);
       setDraft(clonePortfolio(portfolio));
     } catch {
-      setAuthError("Network error verifying secondary password.");
+      setAuthError("Network error verifying Authenticator code.");
     } finally {
       setAuthBusy(false);
     }
@@ -259,6 +215,7 @@ const Admin = () => {
     setStep1Token(null);
     setVerifiedUser(null);
     setPassword("");
+    setTotpCode("");
     setSaveStatus(null);
   };
 
@@ -364,9 +321,10 @@ const Admin = () => {
         id: nextId,
         title: repo.name || "Imported Project",
         category: repo.language ? `${repo.language} Project` : "Software Project",
-        technologies: [repo.language, ...(Array.isArray(repo.topics) ? repo.topics.slice(0, 4) : [])]
-          .filter(Boolean)
-          .join(", ") || "TypeScript, GitHub",
+        technologies:
+          [repo.language, ...(Array.isArray(repo.topics) ? repo.topics.slice(0, 4) : [])]
+            .filter(Boolean)
+            .join(", ") || "TypeScript, GitHub",
         image: "/images/placeholder.webp",
         description: repo.description || `Project imported from ${repo.full_name}`,
         link: repo.homepage || "",
@@ -463,6 +421,17 @@ const Admin = () => {
     reader.readAsText(file);
   };
 
+  const handleCopyTotpSecret = async () => {
+    if (!totpSetup?.secretBase32) return;
+    try {
+      await navigator.clipboard.writeText(totpSetup.secretBase32);
+      setCopiedSecret(true);
+      setTimeout(() => setCopiedSecret(false), 2500);
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
+
   return (
     <div className="admin-page">
       <header className="admin-topbar">
@@ -475,7 +444,7 @@ const Admin = () => {
               Portfolio <span>Manager</span>
             </h1>
             <p className="admin-subtitle">
-              2-Step Verified Dynamic Content & Project Studio
+              Built-in 2-Step Verified Dynamic Content & Project Studio
             </p>
           </div>
         </div>
@@ -485,9 +454,7 @@ const Admin = () => {
             <span className={`admin-badge ${storageMode === "serverless-readonly" ? "warn" : ""}`}>
               {getStorageLabel(storageMode)}
             </span>
-            {verifiedUser && (
-              <span className="admin-badge">{verifiedUser.email}</span>
-            )}
+            {verifiedUser && <span className="admin-badge">{verifiedUser.authMethod}</span>}
             <button type="button" className="admin-btn small" onClick={handleLogout}>
               Sign Out
             </button>
@@ -508,14 +475,14 @@ const Admin = () => {
                 aria-current={!step1Token ? "step" : undefined}
               >
                 <span className="admin-step-num">{step1Token ? "✓" : "1"}</span>
-                <span>Google Auth</span>
+                <span>Password</span>
               </li>
               <li
                 className={`admin-progress-step ${step1Token ? "active" : ""}`}
                 aria-current={step1Token ? "step" : undefined}
               >
                 <span className="admin-step-num">2</span>
-                <span>Password Verify</span>
+                <span>Authenticator Code</span>
               </li>
             </ol>
           </nav>
@@ -529,69 +496,17 @@ const Admin = () => {
           {!step1Token ? (
             <section aria-labelledby="step1-heading">
               <h2 id="step1-heading" className="admin-auth-heading">
-                Step 1: Google Authentication
+                Step 1: Admin Password
               </h2>
               <p className="admin-auth-desc">
-                Verify your Google account first to unlock Step 2 secondary password verification.
-              </p>
-
-              {authConfig.googleClientId ? (
-                <div className="google-signin-box">
-                  <div ref={googleBtnRef} />
-                  {authBusy && <span className="admin-hint">Verifying Google token…</span>}
-                  {!authConfig.emailRestricted && (
-                    <p className="admin-hint" style={{ textAlign: "center", margin: 0 }}>
-                      Tip: Set <code>ADMIN_ALLOWED_EMAILS</code> in environment variables to restrict Step 1 to your Gmail only.
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <div className="admin-setup-note">
-                  <strong>Google OAuth Client ID required:</strong>
-                  <br />
-                  Add <code>VITE_GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_ID</code> (plus{" "}
-                  <code>ADMIN_ALLOWED_EMAILS</code>) in your <code>.env</code> / Vercel Environment
-                  Variables to enable Step 1 Google Sign-In.
-                </div>
-              )}
-            </section>
-          ) : (
-            <section aria-labelledby="step2-heading">
-              <div className="verified-google-pill">
-                <div className="verified-google-user">
-                  {verifiedUser?.picture && (
-                    <img src={verifiedUser.picture} alt={verifiedUser.name} />
-                  )}
-                  <div>
-                    <strong>{verifiedUser?.name}</strong>
-                    <span>{verifiedUser?.email}</span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="admin-btn small"
-                  onClick={() => {
-                    setStep1Token(null);
-                    setVerifiedUser(null);
-                    setAuthError("");
-                  }}
-                >
-                  Switch
-                </button>
-              </div>
-
-              <h2 id="step2-heading" className="admin-auth-heading">
-                Step 2: Secondary Password
-              </h2>
-              <p className="admin-auth-desc">
-                Google account verified. Enter your portfolio manager password to unlock editing.
+                Enter your portfolio password first, then confirm with your 6-digit Authenticator code.
               </p>
 
               <form onSubmit={handlePasswordSubmit}>
                 <div className="admin-field">
                   <label htmlFor="admin-password">Admin Password</label>
                   <span id="admin-password-hint" className="admin-hint">
-                    Enter your secondary verification password.
+                    Server-verified password for Portfolio Manager.
                   </span>
                   <div className="password-input-wrap">
                     <input
@@ -615,6 +530,72 @@ const Admin = () => {
                       {showPassword ? "Hide" : "Show"}
                     </button>
                   </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="admin-btn primary"
+                  style={{ width: "100%" }}
+                  disabled={authBusy}
+                >
+                  {authBusy ? "Checking…" : "Continue to Step 2 →"}
+                </button>
+              </form>
+            </section>
+          ) : (
+            <section aria-labelledby="step2-heading">
+              <div className="verified-google-pill">
+                <div className="verified-google-user">
+                  <div>
+                    <strong>Step 1 Verified</strong>
+                    <span>Password confirmed — 2nd factor required</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="admin-btn small"
+                  onClick={() => {
+                    setStep1Token(null);
+                    setTotpCode("");
+                    setAuthError("");
+                  }}
+                >
+                  Back
+                </button>
+              </div>
+
+              <h2 id="step2-heading" className="admin-auth-heading">
+                Step 2: 6-Digit Authenticator Code
+              </h2>
+              <p className="admin-auth-desc">
+                Open Google Authenticator or Microsoft Authenticator on your phone and enter the 6-digit code for <strong>DilipPortfolio</strong>.
+              </p>
+
+              <form onSubmit={handleTotpSubmit}>
+                <div className="admin-field">
+                  <label htmlFor="admin-totp">6-Digit Verification Code</label>
+                  <span id="admin-totp-hint" className="admin-hint">
+                    Refreshes every 30 seconds in your Authenticator app.
+                  </span>
+                  <input
+                    id="admin-totp"
+                    name="code"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    placeholder="000000"
+                    className="totp-code-input"
+                    aria-describedby="admin-totp-hint"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    required
+                    autoFocus
+                  />
                 </div>
 
                 <button
@@ -649,7 +630,7 @@ const Admin = () => {
                 ["about", "About & Media"],
                 ["skills", "Skills (What I Do)"],
                 ["career", `Career (${draft.experiences.length})`],
-                ["contact", "Contact & Backup"],
+                ["contact", "Contact, 2FA & Backup"],
               ] as Array<[AdminTab, string]>
             ).map(([tabKey, label]) => (
               <button
@@ -1293,7 +1274,7 @@ const Admin = () => {
               className="admin-panel"
             >
               <div className="admin-panel-header">
-                <h2>Contact, Social Links & Backup</h2>
+                <h2>Contact, 2FA Security & Backup</h2>
               </div>
               <div className="admin-grid-2">
                 <div className="admin-field">
@@ -1339,7 +1320,34 @@ const Admin = () => {
                 )}
               </div>
 
-              <div className="admin-item-card" style={{ marginTop: 12 }}>
+              {totpSetup && (
+                <div className="admin-item-card" style={{ marginTop: 12 }}>
+                  <div className="admin-item-head">
+                    <strong>Authenticator App Backup QR (2-Step Verification)</strong>
+                  </div>
+                  <div className="totp-setup-card">
+                    {totpQrDataUrl && (
+                      <div className="totp-qr-frame">
+                        <img src={totpQrDataUrl} alt="Authenticator App QR code for DilipPortfolio" />
+                      </div>
+                    )}
+                    <div style={{ flex: "1 1 260px" }}>
+                      <p className="admin-auth-desc" style={{ marginBottom: 12 }}>
+                        Scan this QR code in <strong>Google Authenticator</strong> or{" "}
+                        <strong>Microsoft Authenticator</strong> to add your portfolio 2FA on another phone.
+                      </p>
+                      <div className="totp-secret-box">
+                        <span>{totpSetup.secretBase32}</span>
+                        <button type="button" className="admin-btn small" onClick={() => void handleCopyTotpSecret()}>
+                          {copiedSecret ? "Copied ✓" : "Copy Key"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="admin-item-card" style={{ marginTop: 16 }}>
                 <div className="admin-item-head">
                   <strong>Backup, Restore & Reset</strong>
                 </div>

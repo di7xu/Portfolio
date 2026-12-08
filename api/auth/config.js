@@ -1,4 +1,4 @@
-import { getAllowedEmails, getGoogleClientId, sendJson } from '../_lib/auth.js';
+import { sendJson } from '../_lib/auth.js';
 import { getStorageMode } from '../_lib/portfolioStore.js';
 
 export default async function handler(req, res) {
@@ -7,8 +7,7 @@ export default async function handler(req, res) {
   }
 
   return sendJson(res, 200, {
-    googleClientId: getGoogleClientId(),
-    emailRestricted: getAllowedEmails().length > 0,
+    authMode: 'password-totp',
     storageMode: getStorageMode(),
   });
 }

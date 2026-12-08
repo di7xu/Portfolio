@@ -3,8 +3,9 @@ import compression from 'compression';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import authConfigHandler from './api/auth/config.js';
-import authGoogleHandler from './api/auth/google.js';
-import authVerifyPasswordHandler from './api/auth/verify-password.js';
+import authPasswordHandler from './api/auth/password.js';
+import authVerifyTotpHandler from './api/auth/verify-totp.js';
+import authTotpSetupHandler from './api/auth/totp-setup.js';
 import authSessionHandler from './api/auth/session.js';
 import authLogoutHandler from './api/auth/logout.js';
 import portfolioHandler from './api/portfolio.js';
@@ -26,8 +27,9 @@ app.get('/api/health', (req, res) => {
 
 // Dynamic Portfolio & 2-Step Auth Endpoints
 app.all('/api/auth/config', (req, res) => authConfigHandler(req, res));
-app.all('/api/auth/google', (req, res) => authGoogleHandler(req, res));
-app.all('/api/auth/verify-password', (req, res) => authVerifyPasswordHandler(req, res));
+app.all('/api/auth/password', (req, res) => authPasswordHandler(req, res));
+app.all('/api/auth/verify-totp', (req, res) => authVerifyTotpHandler(req, res));
+app.all('/api/auth/totp-setup', (req, res) => authTotpSetupHandler(req, res));
 app.all('/api/auth/session', (req, res) => authSessionHandler(req, res));
 app.all('/api/auth/logout', (req, res) => authLogoutHandler(req, res));
 app.all('/api/portfolio', (req, res) => portfolioHandler(req, res));

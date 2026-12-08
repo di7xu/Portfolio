@@ -606,3 +606,47 @@ dialog.admin-confirm-dialog p {
   justify-content: flex-end;
   gap: 10px;
 }
+
+.totp-code-input {
+  letter-spacing: 0.35em;
+  text-align: center;
+  font-size: 1.35rem !important;
+  font-weight: 700;
+}
+
+.totp-setup-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+}
+
+.totp-qr-frame {
+  padding: 10px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 2px solid rgba(194, 164, 255, 0.5);
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.totp-qr-frame img {
+  width: 168px;
+  height: 168px;
+  display: block;
+}
+
+.totp-secret-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.35);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.9rem;
+  color: #e4d4ff;
+  word-break: break-all;
+}
