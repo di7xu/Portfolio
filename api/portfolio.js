@@ -5,7 +5,7 @@ export default async function handler(req, res) {
   if (req.method === 'GET') {
     try {
       const result = await readPortfolioData();
-      return sendJson(res, 200, result);
+      return sendJson(res, 200, result, { 'Cache-Control': 'no-store, max-age=0' });
     } catch (err) {
       return sendJson(res, 500, { error: err.message || 'Failed to load portfolio data.' });
     }

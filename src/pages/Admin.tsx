@@ -32,6 +32,7 @@ function clonePortfolio(data: PortfolioData): PortfolioData {
 
 function getStorageLabel(mode: StorageMode): string {
   if (mode === "supabase") return "Cloud Sync (Supabase)";
+  if (mode === "github") return "GitHub Auto-Sync (di7xu/Portfolio)";
   if (mode === "local-file") return "Server Storage (data/portfolio.json)";
   if (mode === "serverless-readonly") return "Browser Cache (Read-only Serverless)";
   return "Browser Cache";

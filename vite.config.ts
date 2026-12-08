@@ -22,6 +22,12 @@ function localApiPlugin(env: Record<string, string>): Plugin {
     "SUPABASE_SERVICE_ROLE_KEY",
     "SUPABASE_ANON_KEY",
     "SUPABASE_PORTFOLIO_TABLE",
+    "GITHUB_TOKEN",
+    "GITHUB_PORTFOLIO_TOKEN",
+    "GITHUB_REPO",
+    "GITHUB_PORTFOLIO_REPO",
+    "GITHUB_BRANCH",
+    "GITHUB_PORTFOLIO_PATH",
   ];
   for (const key of passthroughKeys) {
     if (env[key] && !process.env[key]) {

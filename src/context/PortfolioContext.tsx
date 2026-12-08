@@ -3,7 +3,7 @@ import { defaultConfig, PortfolioData } from "../config";
 
 const LOCAL_STORAGE_KEY = "dilip_dynamic_portfolio_v1";
 
-export type StorageMode = "supabase" | "local-file" | "serverless-readonly" | "browser-cache";
+export type StorageMode = "supabase" | "github" | "local-file" | "serverless-readonly" | "browser-cache";
 
 export interface SavePortfolioResult {
   ok: boolean;
