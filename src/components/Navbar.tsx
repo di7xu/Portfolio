@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import HoverLinks from "./HoverLinks";
@@ -13,12 +13,41 @@ export let lenis: Lenis | null = null;
 
 const Navbar = () => {
   const { portfolio } = usePortfolio();
+  const [dkMenuOpen, setDkMenuOpen] = useState(false);
+  const dkWrapRef = useRef<HTMLDivElement | null>(null);
+  const dkBtnRef = useRef<HTMLButtonElement | null>(null);
+  const dkMenuId = useId();
+
   const initials = portfolio.developer.fullName
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() || "")
     .join("") || "DK";
+
+  useEffect(() => {
+    if (!dkMenuOpen) return;
+
+    const handleOutsidePointer = (e: PointerEvent) => {
+      if (dkWrapRef.current && !dkWrapRef.current.contains(e.target as Node)) {
+        setDkMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setDkMenuOpen(false);
+        dkBtnRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("pointerdown", handleOutsidePointer);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsidePointer);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [dkMenuOpen]);
 
   useEffect(() => {
     // On mobile and tablet devices, use native browser touch scrolling
@@ -96,17 +125,55 @@ const Navbar = () => {
   return (
     <>
       <div className="header">
-        <a
-          href="/#"
-          className="navbar-title"
-          data-cursor="disable"
-          onClick={(e) => {
-            e.preventDefault();
-            smoothNavigateTo("#landingDiv");
-          }}
-        >
-          {initials}
-        </a>
+        <div className="navbar-brand-wrap" ref={dkWrapRef}>
+          <button
+            ref={dkBtnRef}
+            type="button"
+            className="navbar-title navbar-brand-trigger"
+            aria-expanded={dkMenuOpen}
+            aria-controls={dkMenuId}
+            aria-haspopup="true"
+            data-cursor="disable"
+            onClick={() => setDkMenuOpen((prev) => !prev)}
+          >
+            <span>{initials}</span>
+            <span className={`navbar-brand-caret ${dkMenuOpen ? "open" : ""}`} aria-hidden="true">
+              ▾
+            </span>
+          </button>
+
+          {dkMenuOpen && (
+            <div id={dkMenuId} className="navbar-brand-dropdown" data-cursor="disable">
+              <button
+                type="button"
+                className="navbar-dropdown-item"
+                onClick={() => {
+                  setDkMenuOpen(false);
+                  smoothNavigateTo("#landingDiv");
+                }}
+              >
+                <span>Home</span>
+                <span className="navbar-dropdown-sub">Top of page</span>
+              </button>
+              <Link
+                to="/myworks"
+                className="navbar-dropdown-item"
+                onClick={() => setDkMenuOpen(false)}
+              >
+                <span>All Works</span>
+                <span className="navbar-dropdown-sub">View all projects</span>
+              </Link>
+              <Link
+                to="/admin"
+                className="navbar-dropdown-item navbar-dropdown-manage"
+                onClick={() => setDkMenuOpen(false)}
+              >
+                <span>Manage Portfolio</span>
+                <span className="navbar-dropdown-sub">2-Step Auth Panel</span>
+              </Link>
+            </div>
+          )}
+        </div>
         <a
           href={`mailto:${portfolio.contact.email}`}
           className="navbar-connect"
@@ -129,11 +196,6 @@ const Navbar = () => {
             <a data-href="#contact" href="#contact">
               <HoverLinks text="CONTACT" />
             </a>
-          </li>
-          <li>
-            <Link to="/admin" className="navbar-manage-link" data-cursor="disable" aria-label="Manage Portfolio">
-              <HoverLinks text="MANAGE" />
-            </Link>
           </li>
         </ul>
       </div>
