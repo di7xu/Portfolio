@@ -93,14 +93,19 @@ export async function readPortfolioData() {
     try {
       const apiUrl = `https://api.github.com/repos/${github.repo}/contents/${github.filePath}?ref=${encodeURIComponent(github.branch)}`;
       const response = await fetch(apiUrl, {
-        headers: githubHeaders(github.token),
+        headers: {
+          ...githubHeaders(github.token),
+          Accept: 'application/vnd.github.raw+json',
+        },
         cache: 'no-store',
       });
       if (response.ok) {
-        const fileObj = await response.json();
-        if (fileObj?.content) {
-          const decoded = Buffer.from(fileObj.content, 'base64').toString('utf8');
-          const parsed = JSON.parse(decoded);
+        const rawText = await response.text();
+        let parsed = JSON.parse(rawText);
+        if (parsed && typeof parsed.content === 'string' && !parsed.developer) {
+          parsed = JSON.parse(Buffer.from(parsed.content, 'base64').toString('utf8'));
+        }
+        if (parsed && parsed.developer) {
           return {
             portfolio: parsed,
             storageMode: 'github',

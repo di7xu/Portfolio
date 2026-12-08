@@ -5,11 +5,6 @@ import { ExperienceItem, PortfolioData, ProjectItem, TechStackItem, defaultConfi
 import { StorageMode, usePortfolio } from "../context/PortfolioContext";
 import "./Admin.css";
 
-interface VerifiedUser {
-  name: string;
-  authMethod: string;
-}
-
 interface TotpSetupInfo {
   issuer: string;
   account: string;
@@ -39,11 +34,10 @@ function getStorageLabel(mode: StorageMode): string {
 }
 
 const Admin = () => {
-  const { portfolio, storageMode, savePortfolio, resetPortfolio } = usePortfolio();
+  const { portfolio, savePortfolio, resetPortfolio } = usePortfolio();
 
   const [authenticated, setAuthenticated] = useState(false);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
-  const [verifiedUser, setVerifiedUser] = useState<VerifiedUser | null>(null);
   const [step1Token, setStep1Token] = useState<string | null>(null);
 
   const [password, setPassword] = useState("");
@@ -178,7 +172,6 @@ const Admin = () => {
       }
       setAuthenticated(true);
       setSessionToken(data.token || null);
-      setVerifiedUser(data.user || { name: "Dilip Kumar", authMethod: "Password + Authenticator" });
       setTotpCode("");
       setStep1Token(null);
       setDraft(clonePortfolio(portfolio));
@@ -194,7 +187,6 @@ const Admin = () => {
     setAuthenticated(false);
     setSessionToken(null);
     setStep1Token(null);
-    setVerifiedUser(null);
     setPassword("");
     setTotpCode("");
     setSaveStatus(null);
@@ -255,9 +247,28 @@ const Admin = () => {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === "string") {
-        handleProjectChange(index, "image", reader.result);
-      }
+      if (typeof reader.result !== "string") return;
+      const rawDataUrl = reader.result;
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1200;
+        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          handleProjectChange(index, "image", rawDataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressed = canvas.toDataURL("image/webp", 0.82);
+        handleProjectChange(index, "image", compressed.startsWith("data:image/webp") ? compressed : rawDataUrl);
+      };
+      img.onerror = () => handleProjectChange(index, "image", rawDataUrl);
+      img.src = rawDataUrl;
     };
     reader.readAsDataURL(file);
   };
@@ -480,10 +491,6 @@ const Admin = () => {
 
         {authenticated && (
           <div className="admin-topbar-actions">
-            <span className={`admin-badge ${storageMode === "serverless-readonly" ? "warn" : ""}`}>
-              {getStorageLabel(storageMode)}
-            </span>
-            {verifiedUser && <span className="admin-badge">{verifiedUser.authMethod}</span>}
             <button type="button" className="admin-btn small" onClick={handleLogout}>
               Sign Out
             </button>
