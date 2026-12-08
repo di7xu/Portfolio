@@ -40,12 +40,19 @@ function isValidPortfolioShape(candidate: unknown): candidate is PortfolioData {
   );
 }
 
+function normalizePortfolioData(candidate: PortfolioData): PortfolioData {
+  return {
+    ...candidate,
+    techStack: Array.isArray(candidate.techStack) ? candidate.techStack : defaultConfig.techStack,
+  };
+}
+
 function readCachedPortfolio(): PortfolioData | null {
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return isValidPortfolioShape(parsed) ? parsed : null;
+    return isValidPortfolioShape(parsed) ? normalizePortfolioData(parsed) : null;
   } catch {
     return null;
   }
@@ -90,8 +97,9 @@ export const PortfolioProvider = ({ children }: PropsWithChildren) => {
           }
         }
 
-        setPortfolio(payload.portfolio);
-        writeCachedPortfolio(payload.portfolio);
+        const normalized = normalizePortfolioData(payload.portfolio);
+        setPortfolio(normalized);
+        writeCachedPortfolio(normalized);
       }
     } catch {
       const cached = readCachedPortfolio();

@@ -30,6 +30,12 @@ export interface SkillGroup {
   tools: string[];
 }
 
+export interface TechStackItem {
+  name: string;
+  icon: string;
+  url: string;
+}
+
 export interface PortfolioData {
   developer: {
     name: string;
@@ -65,6 +71,7 @@ export interface PortfolioData {
     develop: SkillGroup;
     design: SkillGroup;
   };
+  techStack?: TechStackItem[];
 }
 
 export const defaultConfig: PortfolioData = defaultPortfolioData as PortfolioData;

@@ -1,7 +1,7 @@
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import QRCode from "qrcode";
-import { ExperienceItem, PortfolioData, ProjectItem, defaultConfig } from "../config";
+import { ExperienceItem, PortfolioData, ProjectItem, TechStackItem, defaultConfig } from "../config";
 import { StorageMode, usePortfolio } from "../context/PortfolioContext";
 import "./Admin.css";
 
@@ -17,7 +17,7 @@ interface TotpSetupInfo {
   otpauthUri: string;
 }
 
-type AdminTab = "projects" | "profile" | "about" | "skills" | "career" | "contact";
+type AdminTab = "projects" | "profile" | "about" | "skills" | "techstack" | "career" | "contact";
 
 interface ConfirmState {
   title: string;
@@ -63,6 +63,7 @@ const Admin = () => {
 
   const [githubRepoName, setGithubRepoName] = useState("");
   const [githubFetching, setGithubFetching] = useState(false);
+  const [newTech, setNewTech] = useState<TechStackItem>({ name: "", icon: "", url: "" });
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
 
   const confirmDialogRef = useRef<HTMLDialogElement | null>(null);
@@ -386,6 +387,47 @@ const Admin = () => {
     }));
   };
 
+  const techList = draft.techStack ?? defaultConfig.techStack ?? [];
+
+  const handleAddTech = (e: FormEvent) => {
+    e.preventDefault();
+    const name = newTech.name.trim();
+    if (!name) return;
+    const icon =
+      newTech.icon.trim() ||
+      `https://cdn.jsdelivr.net/gh/devicons/devicon/icons/${name.toLowerCase().replace(/[^a-z0-9]/g, "")}/${name.toLowerCase().replace(/[^a-z0-9]/g, "")}-original.svg`;
+    const url = newTech.url.trim() || `https://www.google.com/search?q=${encodeURIComponent(name)}`;
+    setDraft((prev) => ({
+      ...prev,
+      techStack: [{ name, icon, url }, ...(prev.techStack ?? defaultConfig.techStack ?? [])],
+    }));
+    setNewTech({ name: "", icon: "", url: "" });
+  };
+
+  const handleTechChange = (index: number, field: keyof TechStackItem, value: string) => {
+    setDraft((prev) => {
+      const next = [...(prev.techStack ?? defaultConfig.techStack ?? [])];
+      next[index] = { ...next[index], [field]: value };
+      return { ...prev, techStack: next };
+    });
+  };
+
+  const handleTechMove = (index: number, direction: -1 | 1) => {
+    const current = draft.techStack ?? defaultConfig.techStack ?? [];
+    const target = index + direction;
+    if (target < 0 || target >= current.length) return;
+    const next = [...current];
+    [next[index], next[target]] = [next[target], next[index]];
+    setDraft((prev) => ({ ...prev, techStack: next }));
+  };
+
+  const handleTechRemove = (index: number) => {
+    setDraft((prev) => ({
+      ...prev,
+      techStack: (prev.techStack ?? defaultConfig.techStack ?? []).filter((_, i) => i !== index),
+    }));
+  };
+
   const handleExportJson = () => {
     const blob = new Blob([JSON.stringify(draft, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -495,26 +537,19 @@ const Admin = () => {
 
           {!step1Token ? (
             <section aria-labelledby="step1-heading">
-              <h2 id="step1-heading" className="admin-auth-heading">
-                Step 1: Admin Password
+              <h2 id="step1-heading" className="admin-auth-heading" style={{ marginBottom: 18 }}>
+                Admin Login
               </h2>
-              <p className="admin-auth-desc">
-                Enter your portfolio password first, then confirm with your 6-digit Authenticator code.
-              </p>
 
               <form onSubmit={handlePasswordSubmit}>
                 <div className="admin-field">
-                  <label htmlFor="admin-password">Admin Password</label>
-                  <span id="admin-password-hint" className="admin-hint">
-                    Server-verified password for Portfolio Manager.
-                  </span>
+                  <label htmlFor="admin-password">Password</label>
                   <div className="password-input-wrap">
                     <input
                       id="admin-password"
                       name="password"
                       type={showPassword ? "text" : "password"}
                       autoComplete="current-password"
-                      aria-describedby="admin-password-hint"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
@@ -538,19 +573,16 @@ const Admin = () => {
                   style={{ width: "100%" }}
                   disabled={authBusy}
                 >
-                  {authBusy ? "Checking…" : "Continue to Step 2 →"}
+                  {authBusy ? "Checking…" : "Continue →"}
                 </button>
               </form>
             </section>
           ) : (
             <section aria-labelledby="step2-heading">
-              <div className="verified-google-pill">
-                <div className="verified-google-user">
-                  <div>
-                    <strong>Step 1 Verified</strong>
-                    <span>Password confirmed — 2nd factor required</span>
-                  </div>
-                </div>
+              <div className="admin-item-head" style={{ marginBottom: 18, paddingBottom: 12 }}>
+                <h2 id="step2-heading" className="admin-auth-heading" style={{ margin: 0 }}>
+                  Authenticator Code
+                </h2>
                 <button
                   type="button"
                   className="admin-btn small"
@@ -560,23 +592,13 @@ const Admin = () => {
                     setAuthError("");
                   }}
                 >
-                  Back
+                  ← Back
                 </button>
               </div>
 
-              <h2 id="step2-heading" className="admin-auth-heading">
-                Step 2: 6-Digit Authenticator Code
-              </h2>
-              <p className="admin-auth-desc">
-                Open Google Authenticator or Microsoft Authenticator on your phone and enter the 6-digit code for <strong>DilipPortfolio</strong>.
-              </p>
-
               <form onSubmit={handleTotpSubmit}>
                 <div className="admin-field">
-                  <label htmlFor="admin-totp">6-Digit Verification Code</label>
-                  <span id="admin-totp-hint" className="admin-hint">
-                    Refreshes every 30 seconds in your Authenticator app.
-                  </span>
+                  <label htmlFor="admin-totp">6-Digit Code</label>
                   <input
                     id="admin-totp"
                     name="code"
@@ -587,7 +609,6 @@ const Admin = () => {
                     maxLength={6}
                     placeholder="000000"
                     className="totp-code-input"
-                    aria-describedby="admin-totp-hint"
                     autoCorrect="off"
                     autoCapitalize="none"
                     spellCheck={false}
@@ -604,7 +625,7 @@ const Admin = () => {
                   style={{ width: "100%" }}
                   disabled={authBusy}
                 >
-                  {authBusy ? "Verifying…" : "Verify & Open Portfolio Manager"}
+                  {authBusy ? "Verifying…" : "Verify & Login"}
                 </button>
               </form>
             </section>
@@ -629,6 +650,7 @@ const Admin = () => {
                 ["profile", "Profile & Hero"],
                 ["about", "About & Media"],
                 ["skills", "Skills (What I Do)"],
+                ["techstack", `Tech Stack (${techList.length})`],
                 ["career", `Career (${draft.experiences.length})`],
                 ["contact", "Contact, 2FA & Backup"],
               ] as Array<[AdminTab, string]>
@@ -1156,6 +1178,142 @@ const Admin = () => {
                     </div>
                   );
                 })}
+              </div>
+            </section>
+          )}
+
+          {activeTab === "techstack" && (
+            <section
+              id="panel-techstack"
+              role="tabpanel"
+              aria-labelledby="tab-techstack"
+              className="admin-panel"
+            >
+              <div className="admin-panel-header">
+                <div>
+                  <h2>Tech Stack</h2>
+                  <p className="admin-subtitle">
+                    Add, edit, reorder, or remove technologies shown in the Tech Stack section.
+                  </p>
+                </div>
+              </div>
+
+              <form className="admin-github-import" onSubmit={handleAddTech}>
+                <div className="admin-field">
+                  <label htmlFor="new-tech-name">Name</label>
+                  <input
+                    id="new-tech-name"
+                    type="text"
+                    placeholder="e.g. Docker"
+                    value={newTech.name}
+                    onChange={(e) => setNewTech((prev) => ({ ...prev, name: e.target.value }))}
+                    required
+                  />
+                </div>
+                <div className="admin-field">
+                  <label htmlFor="new-tech-icon">Icon URL (optional)</label>
+                  <input
+                    id="new-tech-icon"
+                    type="text"
+                    placeholder="https://cdn.jsdelivr.net/gh/devicons/devicon/..."
+                    value={newTech.icon}
+                    onChange={(e) => setNewTech((prev) => ({ ...prev, icon: e.target.value }))}
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                  />
+                </div>
+                <div className="admin-field">
+                  <label htmlFor="new-tech-url">Website URL (optional)</label>
+                  <input
+                    id="new-tech-url"
+                    type="url"
+                    placeholder="https://docker.com"
+                    value={newTech.url}
+                    onChange={(e) => setNewTech((prev) => ({ ...prev, url: e.target.value }))}
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                  />
+                </div>
+                <button type="submit" className="admin-btn primary">
+                  + Add Tech
+                </button>
+              </form>
+
+              <div className="techstack-admin-grid">
+                {techList.map((tech, index) => (
+                  <article key={`${tech.name}-${index}`} className="techstack-admin-card">
+                    <div className="techstack-admin-head">
+                      <div className="techstack-admin-preview">
+                        <img
+                          src={tech.icon || "/images/placeholder.webp"}
+                          alt={tech.name}
+                        />
+                        <strong>#{index + 1} {tech.name}</strong>
+                      </div>
+                      <div style={{ display: "flex", gap: 6 }}>
+                        <button
+                          type="button"
+                          className="admin-btn small"
+                          disabled={index === 0}
+                          aria-label={`Move ${tech.name} up`}
+                          onClick={() => handleTechMove(index, -1)}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-btn small"
+                          disabled={index === techList.length - 1}
+                          aria-label={`Move ${tech.name} down`}
+                          onClick={() => handleTechMove(index, 1)}
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-btn small danger"
+                          aria-label={`Remove ${tech.name}`}
+                          onClick={() => handleTechRemove(index)}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="admin-field">
+                      <label htmlFor={`tech-name-${index}`}>Name</label>
+                      <input
+                        id={`tech-name-${index}`}
+                        value={tech.name}
+                        onChange={(e) => handleTechChange(index, "name", e.target.value)}
+                      />
+                    </div>
+                    <div className="admin-field">
+                      <label htmlFor={`tech-icon-${index}`}>Icon URL</label>
+                      <input
+                        id={`tech-icon-${index}`}
+                        value={tech.icon}
+                        onChange={(e) => handleTechChange(index, "icon", e.target.value)}
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                      />
+                    </div>
+                    <div className="admin-field">
+                      <label htmlFor={`tech-url-${index}`}>Website URL</label>
+                      <input
+                        id={`tech-url-${index}`}
+                        value={tech.url}
+                        onChange={(e) => handleTechChange(index, "url", e.target.value)}
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                      />
+                    </div>
+                  </article>
+                ))}
               </div>
             </section>
           )}
