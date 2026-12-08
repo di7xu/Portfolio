@@ -1,13 +1,14 @@
 import { useState, useEffect } from "react";
 import { MdArrowOutward, MdCopyright } from "react-icons/md";
 import "./styles/Contact.css";
-import { config } from "../config";
+import { usePortfolio } from "../context/PortfolioContext";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 gsap.registerPlugin(ScrollTrigger);
 
 const Contact = () => {
+  const { portfolio } = usePortfolio();
   const [formData, setFormData] = useState({ name: "", email: "", message: "" });
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
@@ -66,7 +67,7 @@ const Contact = () => {
     setSuccessMessage("");
 
     try {
-      const endpoint = `https://formsubmit.co/ajax/${config.contact.email}`;
+      const endpoint = `https://formsubmit.co/ajax/${portfolio.contact.email}`;
       const response = await fetch(endpoint, {
         method: "POST",
         headers: {
@@ -85,7 +86,7 @@ const Contact = () => {
 
       if (response.ok || (data && data.success === "true")) {
         setStatus("success");
-        setSuccessMessage(`Thank you, ${formData.name}! Your message was delivered directly to ${config.contact.email}.`);
+        setSuccessMessage(`Thank you, ${formData.name}! Your message was delivered directly to ${portfolio.contact.email}.`);
         setFormData({ name: "", email: "", message: "" });
         setTimeout(() => setStatus("idle"), 8000);
       } else if (data && data.message && data.message.includes("Activation")) {
@@ -105,28 +106,28 @@ const Contact = () => {
   return (
     <div className="contact-section section-container" id="contact">
       <div className="contact-container">
-        <h3>{config.developer.fullName}</h3>
+        <h3>{portfolio.developer.fullName}</h3>
         <div className="contact-flex">
           {/* Contact Details & Social Links */}
           <div className="contact-info-column">
             <div className="contact-box">
               <h4>Email</h4>
               <p>
-                <a href={`mailto:${config.contact.email}`} data-cursor="disable">
-                  {config.contact.email}
+                <a href={`mailto:${portfolio.contact.email}`} data-cursor="disable">
+                  {portfolio.contact.email}
                 </a>
               </p>
               <h4>Location</h4>
               <p>
-                <span>{config.social.location}</span>
+                <span>{portfolio.social.location}</span>
               </p>
             </div>
 
             <div className="contact-box">
               <h4>Social</h4>
-              {config.contact.github && (
+              {portfolio.contact.github && (
                 <a
-                  href={config.contact.github}
+                  href={portfolio.contact.github}
                   target="_blank"
                   rel="noopener noreferrer"
                   data-cursor="disable"
@@ -135,9 +136,9 @@ const Contact = () => {
                   Github <MdArrowOutward />
                 </a>
               )}
-              {config.contact.linkedin && (
+              {portfolio.contact.linkedin && (
                 <a
-                  href={config.contact.linkedin}
+                  href={portfolio.contact.linkedin}
                   target="_blank"
                   rel="noopener noreferrer"
                   data-cursor="disable"
@@ -146,9 +147,9 @@ const Contact = () => {
                   Linkedin <MdArrowOutward />
                 </a>
               )}
-              {config.contact.instagram && (
+              {portfolio.contact.instagram && (
                 <a
-                  href={config.contact.instagram}
+                  href={portfolio.contact.instagram}
                   target="_blank"
                   rel="noopener noreferrer"
                   data-cursor="disable"
@@ -157,9 +158,9 @@ const Contact = () => {
                   Instagram <MdArrowOutward />
                 </a>
               )}
-              {config.contact.youtube && (
+              {portfolio.contact.youtube && (
                 <a
-                  href={config.contact.youtube}
+                  href={portfolio.contact.youtube}
                   target="_blank"
                   rel="noopener noreferrer"
                   data-cursor="disable"
@@ -168,11 +169,22 @@ const Contact = () => {
                   YouTube <MdArrowOutward />
                 </a>
               )}
+              {portfolio.contact.twitter && (
+                <a
+                  href={portfolio.contact.twitter}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-cursor="disable"
+                  className="contact-social"
+                >
+                  Twitter <MdArrowOutward />
+                </a>
+              )}
             </div>
 
             <div className="contact-box contact-copyright-box">
               <p className="contact-credit">
-                Designed and Developed <br /> by <span>{config.developer.fullName}</span>
+                Designed and Developed <br /> by <span>{portfolio.developer.fullName}</span>
               </p>
               <p className="contact-year">
                 <MdCopyright /> {new Date().getFullYear()}
@@ -251,7 +263,7 @@ const Contact = () => {
 
               {status === "success" && (
                 <div className="form-alert success-alert">
-                  ✓ {successMessage || `Thank you! Your message has been sent directly to ${config.contact.email}.`}
+                  ✓ {successMessage || `Thank you! Your message has been sent directly to ${portfolio.contact.email}.`}
                 </div>
               )}
 

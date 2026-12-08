@@ -2,6 +2,12 @@ import express from 'express';
 import compression from 'compression';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import authConfigHandler from './api/auth/config.js';
+import authGoogleHandler from './api/auth/google.js';
+import authVerifyPasswordHandler from './api/auth/verify-password.js';
+import authSessionHandler from './api/auth/session.js';
+import authLogoutHandler from './api/auth/logout.js';
+import portfolioHandler from './api/portfolio.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -11,12 +17,20 @@ const PORT = process.env.PORT || 3000;
 const GROQ_MODEL = process.env.GROQ_MODEL || 'qwen/qwen3.8-27b';
 
 app.use(compression());
-app.use(express.json());
+app.use(express.json({ limit: '5mb' }));
 
 // Health Check Endpoint
 app.get('/api/health', (req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
+
+// Dynamic Portfolio & 2-Step Auth Endpoints
+app.all('/api/auth/config', (req, res) => authConfigHandler(req, res));
+app.all('/api/auth/google', (req, res) => authGoogleHandler(req, res));
+app.all('/api/auth/verify-password', (req, res) => authVerifyPasswordHandler(req, res));
+app.all('/api/auth/session', (req, res) => authSessionHandler(req, res));
+app.all('/api/auth/logout', (req, res) => authLogoutHandler(req, res));
+app.all('/api/portfolio', (req, res) => portfolioHandler(req, res));
 
 // AI Chatbot Endpoint (Powered by Groq Cloud)
 app.post('/api/chat', async (req, res) => {

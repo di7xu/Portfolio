@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import "./styles/About.css";
-import { config } from "../config";
+import { usePortfolio } from "../context/PortfolioContext";
 import AboutMediaPreview from "./AboutMediaPreview";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -8,6 +8,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 gsap.registerPlugin(ScrollTrigger);
 
 const About = () => {
+  const { portfolio } = usePortfolio();
+
   useEffect(() => {
     const ctx = gsap.context(() => {
       gsap.fromTo(
@@ -35,14 +37,14 @@ const About = () => {
     <div className="about-section" id="about">
       <div className="about-container-wrapper">
         <div className="about-me">
-          <h3 className="title">{config.about.title}</h3>
+          <h3 className="title">{portfolio.about.title}</h3>
           <p className="para">
-            {config.about.description}
+            {portfolio.about.description}
           </p>
         </div>
         <AboutMediaPreview
-          instagramReelId="Dd2zTxdTwjX"
-          youtubeVideoId="xpucrdxCBIs"
+          instagramReelId={portfolio.about.instagramReelId || "Dd2zTxdTwjX"}
+          youtubeVideoId={portfolio.about.youtubeVideoId || "xpucrdxCBIs"}
         />
       </div>
     </div>

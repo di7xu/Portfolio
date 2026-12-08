@@ -1,16 +1,25 @@
 import { useEffect } from "react";
+import { Link } from "react-router-dom";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import HoverLinks from "./HoverLinks";
 import { gsap } from "gsap";
 import Lenis from "lenis";
 import "./styles/Navbar.css";
-import { config } from "../config";
+import { usePortfolio } from "../context/PortfolioContext";
 import { smoothNavigateTo } from "../utils/navigation";
 
 gsap.registerPlugin(ScrollTrigger);
 export let lenis: Lenis | null = null;
 
 const Navbar = () => {
+  const { portfolio } = usePortfolio();
+  const initials = portfolio.developer.fullName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("") || "DK";
+
   useEffect(() => {
     // On mobile and tablet devices, use native browser touch scrolling
     if (window.innerWidth <= 1024) {
@@ -18,7 +27,7 @@ const Navbar = () => {
       document.body.style.overflowY = "auto";
       document.body.style.overflowX = "hidden";
 
-      const links = document.querySelectorAll(".header ul a");
+      const links = document.querySelectorAll(".header ul a[data-href]");
       const clickHandlers: Array<[Element, (e: Event) => void]> = [];
       links.forEach((elem) => {
         const handler = (e: Event) => {
@@ -60,7 +69,7 @@ const Navbar = () => {
     reqId = requestAnimationFrame(raf);
 
     // Handle navigation links on desktop
-    const links = document.querySelectorAll(".header ul a");
+    const links = document.querySelectorAll(".header ul a[data-href]");
     links.forEach((elem) => {
       const element = elem as HTMLAnchorElement;
       element.addEventListener("click", (e) => {
@@ -96,14 +105,14 @@ const Navbar = () => {
             smoothNavigateTo("#landingDiv");
           }}
         >
-          DK
+          {initials}
         </a>
         <a
-          href={`mailto:${config.contact.email}`}
+          href={`mailto:${portfolio.contact.email}`}
           className="navbar-connect"
           data-cursor="disable"
         >
-          {config.contact.email}
+          {portfolio.contact.email}
         </a>
         <ul>
           <li>
@@ -120,6 +129,11 @@ const Navbar = () => {
             <a data-href="#contact" href="#contact">
               <HoverLinks text="CONTACT" />
             </a>
+          </li>
+          <li>
+            <Link to="/admin" className="navbar-manage-link" data-cursor="disable" aria-label="Manage Portfolio">
+              <HoverLinks text="MANAGE" />
+            </Link>
           </li>
         </ul>
       </div>

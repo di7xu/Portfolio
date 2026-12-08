@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import { config } from "../config";
+import { usePortfolio } from "../context/PortfolioContext";
 import "./styles/CallToAction.css";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -8,6 +8,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 gsap.registerPlugin(ScrollTrigger);
 
 const CallToAction = () => {
+  const { portfolio } = usePortfolio();
   useEffect(() => {
     const ctx = gsap.context(() => {
       gsap.fromTo(
@@ -39,7 +40,7 @@ const CallToAction = () => {
         </Link>
         
         <a 
-          href={config.contact.linkedin} 
+          href={portfolio.contact.linkedin || portfolio.contact.github} 
           target="_blank" 
           rel="noopener noreferrer" 
           className="cta-btn cta-btn-hire"

@@ -8,10 +8,11 @@ import "./styles/SocialIcons.css";
 import { TbNotes } from "react-icons/tb";
 import { useEffect } from "react";
 import HoverLinks from "./HoverLinks";
-import { config } from "../config";
+import { usePortfolio } from "../context/PortfolioContext";
 import { smoothNavigateTo } from "../utils/navigation";
 
 const SocialIcons = () => {
+  const { portfolio } = usePortfolio();
   useEffect(() => {
     const social = document.getElementById("social") as HTMLElement;
 
@@ -61,26 +62,34 @@ const SocialIcons = () => {
   return (
     <div className="icons-section">
       <div className="social-icons" data-cursor="icons" id="social">
-        <span>
-          <a href={config.contact.github} target="_blank" rel="noopener noreferrer">
-            <FaGithub />
-          </a>
-        </span>
-        <span>
-          <a href={config.contact.linkedin} target="_blank" rel="noopener noreferrer">
-            <FaLinkedinIn />
-          </a>
-        </span>
-        <span>
-          <a href={config.contact.youtube} target="_blank" rel="noopener noreferrer">
-            <FaYoutube />
-          </a>
-        </span>
-        <span>
-          <a href={config.contact.instagram} target="_blank" rel="noopener noreferrer">
-            <FaInstagram />
-          </a>
-        </span>
+        {portfolio.contact.github && (
+          <span>
+            <a href={portfolio.contact.github} target="_blank" rel="noopener noreferrer" aria-label="GitHub">
+              <FaGithub />
+            </a>
+          </span>
+        )}
+        {portfolio.contact.linkedin && (
+          <span>
+            <a href={portfolio.contact.linkedin} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
+              <FaLinkedinIn />
+            </a>
+          </span>
+        )}
+        {portfolio.contact.youtube && (
+          <span>
+            <a href={portfolio.contact.youtube} target="_blank" rel="noopener noreferrer" aria-label="YouTube">
+              <FaYoutube />
+            </a>
+          </span>
+        )}
+        {portfolio.contact.instagram && (
+          <span>
+            <a href={portfolio.contact.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram">
+              <FaInstagram />
+            </a>
+          </span>
+        )}
       </div>
       <a
         className="resume-button"

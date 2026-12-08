@@ -27,4 +27,5 @@ dist-ssr
 
 backup/
 .env
+/data/
 redoxchess-engine/

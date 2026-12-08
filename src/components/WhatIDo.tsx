@@ -2,11 +2,12 @@ import { useEffect, useRef } from "react";
 import "./styles/WhatIDo.css";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { config } from "../config";
+import { usePortfolio } from "../context/PortfolioContext";
 
 gsap.registerPlugin(ScrollTrigger);
 
 const WhatIDo = () => {
+  const { portfolio } = usePortfolio();
   const containerRef = useRef<(HTMLDivElement | null)[]>([]);
   const setRef = (el: HTMLDivElement | null, index: number) => {
     containerRef.current[index] = el;
@@ -131,14 +132,14 @@ const WhatIDo = () => {
             <div className="what-corner"></div>
 
             <div className="what-content-in">
-              <h3>{config.skills.develop.title}</h3>
-              <h4>{config.skills.develop.description}</h4>
+              <h3>{portfolio.skills.develop.title}</h3>
+              <h4>{portfolio.skills.develop.description}</h4>
               <p>
-                {config.skills.develop.details}
+                {portfolio.skills.develop.details}
               </p>
               <h5>Skillset & tools</h5>
               <div className="what-content-flex">
-                {config.skills.develop.tools.map((tool, index) => (
+                {portfolio.skills.develop.tools.map((tool, index) => (
                   <div key={index} className="what-tags">{tool}</div>
                 ))}
               </div>
@@ -164,14 +165,14 @@ const WhatIDo = () => {
             </div>
             <div className="what-corner"></div>
             <div className="what-content-in">
-              <h3>{config.skills.design.title}</h3>
-              <h4>{config.skills.design.description}</h4>
+              <h3>{portfolio.skills.design.title}</h3>
+              <h4>{portfolio.skills.design.description}</h4>
               <p>
-                {config.skills.design.details}
+                {portfolio.skills.design.details}
               </p>
               <h5>Skillset & tools</h5>
               <div className="what-content-flex">
-                {config.skills.design.tools.map((tool, index) => (
+                {portfolio.skills.design.tools.map((tool, index) => (
                   <div key={index} className="what-tags">{tool}</div>
                 ))}
               </div>

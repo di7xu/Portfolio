@@ -1,10 +1,46 @@
 import { defineConfig, loadEnv, Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import authConfigHandler from "./api/auth/config.js";
+import authGoogleHandler from "./api/auth/google.js";
+import authVerifyPasswordHandler from "./api/auth/verify-password.js";
+import authSessionHandler from "./api/auth/session.js";
+import authLogoutHandler from "./api/auth/logout.js";
+import portfolioHandler from "./api/portfolio.js";
 
-function localChatApiPlugin(groqKey: string, groqModel?: string): Plugin {
+function localApiPlugin(env: Record<string, string>): Plugin {
+  const groqKey = env.GROQ_API_KEY || process.env.GROQ_API_KEY || "";
+  const groqModel = env.GROQ_MODEL || process.env.GROQ_MODEL || "qwen/qwen3.8-27b";
+
+  // Sync loaded .env variables into process.env for local API handlers
+  const passthroughKeys = [
+    "GOOGLE_CLIENT_ID",
+    "VITE_GOOGLE_CLIENT_ID",
+    "ADMIN_ALLOWED_EMAILS",
+    "ADMIN_ALLOWED_EMAIL",
+    "ADMIN_SESSION_SECRET",
+    "ADMIN_PASSWORD_HASH",
+    "ADMIN_PASSWORD",
+    "SUPABASE_URL",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "SUPABASE_ANON_KEY",
+    "SUPABASE_PORTFOLIO_TABLE",
+  ];
+  for (const key of passthroughKeys) {
+    if (env[key] && !process.env[key]) {
+      process.env[key] = env[key];
+    }
+  }
+
   return {
-    name: "local-chat-api",
+    name: "local-portfolio-api",
     configureServer(server) {
+      server.middlewares.use("/api/auth/config", (req, res) => void authConfigHandler(req, res));
+      server.middlewares.use("/api/auth/google", (req, res) => void authGoogleHandler(req, res));
+      server.middlewares.use("/api/auth/verify-password", (req, res) => void authVerifyPasswordHandler(req, res));
+      server.middlewares.use("/api/auth/session", (req, res) => void authSessionHandler(req, res));
+      server.middlewares.use("/api/auth/logout", (req, res) => void authLogoutHandler(req, res));
+      server.middlewares.use("/api/portfolio", (req, res) => void portfolioHandler(req, res));
+
       server.middlewares.use("/api/chat", async (req: any, res: any) => {
         if (req.method !== "POST") {
           res.statusCode = 405;
@@ -67,11 +103,9 @@ function localChatApiPlugin(groqKey: string, groqModel?: string): Plugin {
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  const groqKey = env.GROQ_API_KEY || process.env.GROQ_API_KEY || "";
-  const groqModel = env.GROQ_MODEL || process.env.GROQ_MODEL || "qwen/qwen3.8-27b";
 
   return {
-    plugins: [react(), localChatApiPlugin(groqKey, groqModel)],
+    plugins: [react(), localApiPlugin(env)],
     build: {
       rollupOptions: {
         output: {

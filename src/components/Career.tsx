@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import "./styles/Career.css";
-import { config } from "../config";
+import { usePortfolio } from "../context/PortfolioContext";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
@@ -15,6 +15,8 @@ const getDisplayYear = (period: string) => {
 };
 
 const Career = () => {
+  const { portfolio } = usePortfolio();
+
   useEffect(() => {
     const ctx = gsap.context(() => {
       // 1. Heading slide-up
@@ -68,7 +70,7 @@ const Career = () => {
     });
 
     return () => ctx.revert();
-  }, []);
+  }, [portfolio.experiences]);
 
   return (
     <div className="career-section section-container">
@@ -81,7 +83,7 @@ const Career = () => {
           <div className="career-timeline">
             <div className="career-dot"></div>
           </div>
-          {config.experiences.map((exp, index) => (
+          {portfolio.experiences.map((exp, index) => (
             <div key={index} className="career-info-box">
               <div className="career-info-in">
                 <div className="career-role">

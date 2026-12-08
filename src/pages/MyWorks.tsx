@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import { config } from "../config";
+import { usePortfolio } from "../context/PortfolioContext";
 import "./MyWorks.css";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -8,6 +8,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 gsap.registerPlugin(ScrollTrigger);
 
 const MyWorks = () => {
+  const { portfolio } = usePortfolio();
+
   useEffect(() => {
     const ctx = gsap.context(() => {
       gsap.fromTo(
@@ -43,7 +45,7 @@ const MyWorks = () => {
     });
 
     return () => ctx.revert();
-  }, []);
+  }, [portfolio.projects]);
 
   return (
     <div className="myworks-page">
@@ -58,7 +60,7 @@ const MyWorks = () => {
       </div>
 
       <div className="myworks-grid">
-        {config.projects.map((project, index) => {
+        {portfolio.projects.map((project, index) => {
           const targetUrl = project.link || project.githubUrl;
           const isInternalLink = Boolean(targetUrl?.startsWith("/"));
           const cardContent = (

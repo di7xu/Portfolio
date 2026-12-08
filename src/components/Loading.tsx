@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import "./styles/Loading.css";
 import { useLoading } from "../context/LoadingProvider";
+import { usePortfolio } from "../context/PortfolioContext";
 
 import Marquee from "react-fast-marquee";
 
 const Loading = ({ percent }: { percent: number }) => {
   const { setIsLoading } = useLoading();
+  const { portfolio } = usePortfolio();
   const [loaded, setLoaded] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const [clicked, setClicked] = useState(false);
@@ -46,7 +48,7 @@ const Loading = ({ percent }: { percent: number }) => {
     <>
       <div className="loading-header">
         <a href="/#" className="loader-title" data-cursor="disable">
-          DilipKumar
+          {portfolio.developer.fullName.replace(/\s+/g, "")}
         </a>
         <div className={`loaderGame ${clicked && "loader-out"}`}>
           <div className="loaderGame-container">
@@ -62,8 +64,8 @@ const Loading = ({ percent }: { percent: number }) => {
       <div className="loading-screen">
         <div className="loading-marquee">
           <Marquee>
-            <span>&nbsp; Electronics Engineer &nbsp;</span> <span>&nbsp; AI & Software Enthusiast &nbsp;</span>
-            <span>&nbsp; Electronics Engineer &nbsp;</span> <span>&nbsp; AI & Software Enthusiast &nbsp;</span>
+            <span>&nbsp; {portfolio.developer.heroRolePrimary || "Electronics Engineer"} &nbsp;</span> <span>&nbsp; {portfolio.developer.heroRoleSecondary || "AI & Software Enthusiast"} &nbsp;</span>
+            <span>&nbsp; {portfolio.developer.heroRolePrimary || "Electronics Engineer"} &nbsp;</span> <span>&nbsp; {portfolio.developer.heroRoleSecondary || "AI & Software Enthusiast"} &nbsp;</span>
           </Marquee>
         </div>
         <div
