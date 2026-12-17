@@ -2,7 +2,12 @@ import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import "./App.css";
+
+gsap.registerPlugin(ScrollTrigger);
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 const CharacterModel = lazy(() => import("./components/Character"));
 const MainContainer = lazy(() => import("./components/MainContainer"));
@@ -14,7 +19,7 @@ import { PortfolioProvider } from "./context/PortfolioContext";
 
 const App = () => {
   useEffect(() => {
-    // Global viewport reset when keyboard is dismissed on mobile
+    // Global horizontal-shift guard when keyboard is dismissed on mobile
     const handleFocusOut = (e: FocusEvent) => {
       const target = e.target as HTMLElement;
       if (
@@ -23,13 +28,10 @@ const App = () => {
           target.tagName === "TEXTAREA" ||
           target.tagName === "SELECT")
       ) {
-        window.scrollTo({
-          top: window.scrollY,
-          left: 0,
-          behavior: "smooth",
-        });
         setTimeout(() => {
-          window.scrollTo(0, window.scrollY);
+          if (window.scrollX !== 0) {
+            window.scrollTo(0, window.scrollY);
+          }
         }, 150);
       }
     };

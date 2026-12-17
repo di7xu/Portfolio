@@ -20,11 +20,16 @@ const MainContainer = ({ children }: PropsWithChildren) => {
   const [shouldRenderCharacter, setShouldRenderCharacter] = useState(false);
 
   useEffect(() => {
+    let lastWidth = window.innerWidth;
+    setSplitText();
+
     const resizeHandler = () => {
+      // Ignore height-only resizes (such as mobile browser URL bar collapsing while scrolling)
+      if (window.innerWidth === lastWidth) return;
+      lastWidth = window.innerWidth;
       setSplitText();
       setIsDesktopView(window.innerWidth > 1024);
     };
-    resizeHandler();
     window.addEventListener("resize", resizeHandler);
     return () => {
       window.removeEventListener("resize", resizeHandler);

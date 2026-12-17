@@ -92,13 +92,17 @@ export const PortfolioProvider = ({ children }: PropsWithChildren) => {
         if (mode === "serverless-readonly" && !serverUpdatedAt) {
           const cached = readCachedPortfolio();
           if (cached) {
-            setPortfolio(cached);
+            setPortfolio((prev) =>
+              JSON.stringify(prev) === JSON.stringify(cached) ? prev : cached
+            );
             return;
           }
         }
 
         const normalized = normalizePortfolioData(payload.portfolio);
-        setPortfolio(normalized);
+        setPortfolio((prev) =>
+          JSON.stringify(prev) === JSON.stringify(normalized) ? prev : normalized
+        );
         writeCachedPortfolio(normalized);
       }
     } catch {

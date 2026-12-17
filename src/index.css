@@ -67,21 +67,29 @@ select {
   }
 }
 
-html,
+html {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
-  max-width: 100vw;
-  overflow-x: hidden;
-  overflow-y: auto;
+  max-width: 100%;
+  overflow-x: clip;
+  overflow-y: visible;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
 }
 
-/* On mobile guarantee full native scrolling */
+/* On mobile guarantee single root document scrolling (avoid nested body scroll container) */
 @media only screen and (max-width: 1024px) {
-  html,
-  body {
-    overflow-x: hidden !important;
+  html {
+    overflow-x: clip !important;
     overflow-y: auto !important;
+  }
+
+  body {
+    overflow-x: clip !important;
+    overflow-y: visible !important;
     height: auto !important;
     min-height: 100% !important;
     touch-action: pan-y !important;
@@ -126,14 +134,14 @@ body {
   flex-grow: 1;
   --cWidth: calc(100% - 30px);
   --cMaxWidth: 1920px;
-  max-width: 100vw;
-  overflow-x: hidden;
+  max-width: 100%;
+  overflow-x: clip;
   -webkit-overflow-scrolling: touch;
 }
 
 .main-body {
-  max-width: 100vw;
-  overflow-x: hidden;
+  max-width: 100%;
+  overflow-x: clip;
   -webkit-overflow-scrolling: touch;
 }
 

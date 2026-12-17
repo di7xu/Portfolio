@@ -50,11 +50,12 @@ const Navbar = () => {
   }, [dkMenuOpen]);
 
   useEffect(() => {
-    // On mobile and tablet devices, use native browser touch scrolling
+    // On mobile and tablet devices, use native root browser touch scrolling
     if (window.innerWidth <= 1024) {
+      document.documentElement.style.overflowX = "clip";
       document.documentElement.style.overflowY = "auto";
-      document.body.style.overflowY = "auto";
-      document.body.style.overflowX = "hidden";
+      document.body.style.overflowX = "clip";
+      document.body.style.overflowY = "visible";
 
       const links = document.querySelectorAll(".header ul a[data-href]");
       const clickHandlers: Array<[Element, (e: Event) => void]> = [];

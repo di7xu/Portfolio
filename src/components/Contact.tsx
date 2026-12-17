@@ -47,14 +47,10 @@ const Contact = () => {
   };
 
   const handleInputBlur = () => {
-    // When virtual keyboard dismisses on mobile, smoothly return viewport to its real position
-    window.scrollTo({
-      top: window.scrollY,
-      left: 0,
-      behavior: "smooth",
-    });
     setTimeout(() => {
-      window.scrollTo(0, window.scrollY);
+      if (window.scrollX !== 0) {
+        window.scrollTo(0, window.scrollY);
+      }
     }, 150);
   };
 
