@@ -61,6 +61,15 @@
   ],
   "projects": [
     {
+      "id": 10,
+      "title": "Phone Mirror (Rust + ADB)",
+      "category": "Systems / Rust & Android ADB",
+      "technologies": "Rust (Pure std), Android ADB, Wireless Debugging, TCP Tunneling, H.264/HEVC Demuxer",
+      "image": "/images/phonemirror.jpg",
+      "description": "Fast native Rust Android phone mirroring tool with embedded ADB and Wireless debugging. Pure-Rust v5.2 protocol rewrite with zero external C dependencies, TCP tunnel handshake, and threaded device control.",
+      "githubUrl": "https://github.com/di7xu/Phone-mirror"
+    },
+    {
       "id": 9,
       "title": "Print & Pickup (FastPrint)",
       "category": "Desktop & Full-Stack Web (Rust + Tauri)",
@@ -102,6 +111,24 @@
       "downloadUrl": "https://github.com/di7xu/ElectroKit/raw/main/Build_Releases_APK/ElectroKit_v4.0.2.apk",
       "downloadLabel": "Download APK (v4.0.2)",
       "githubUrl": "https://github.com/di7xu/ElectroKit"
+    },
+    {
+      "id": 11,
+      "title": "VideoShare (File Live)",
+      "category": "Media Streaming / Node.js & HLS",
+      "technologies": "Node.js, Fastify, Adaptive HLS, FFmpeg (QSV/NVENC), hls.js, Offline QR",
+      "image": "/images/videoshare.jpg",
+      "description": "Stream local laptop videos and audio to any phone browser over Wi-Fi with Adaptive HLS transcoding, zero-copy HTTP range streaming, multi-audio & subtitle tracks, and offline QR pairing.",
+      "githubUrl": "https://github.com/di7xu/VideoShare"
+    },
+    {
+      "id": 12,
+      "title": "LiteWall – Native Video Wallpaper",
+      "category": "Windows Desktop / Rust & Direct3D 11",
+      "technologies": "Rust, Win32, Direct3D 11, Windows Media Foundation, GPU Acceleration",
+      "image": "/images/litewall.jpg",
+      "description": "Lightweight native Windows live video wallpaper engine built with Rust, Direct3D 11, and Media Foundation—delivering GPU-accelerated playback with zero Electron/WebView overhead.",
+      "githubUrl": "https://github.com/di7xu/LiteWall"
     },
     {
       "id": 4,
