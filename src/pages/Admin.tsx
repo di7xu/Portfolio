@@ -491,6 +491,14 @@ const Admin = () => {
 
         {authenticated && (
           <div className="admin-topbar-actions">
+            <button
+              type="button"
+              className="admin-btn primary small"
+              disabled={isSaving}
+              onClick={() => void handleSaveAll()}
+            >
+              {isSaving ? "Saving…" : hasUnsavedChanges ? "Save Changes *" : "Save Changes"}
+            </button>
             <button type="button" className="admin-btn small" onClick={handleLogout}>
               Sign Out
             </button>
@@ -1541,10 +1549,19 @@ const Admin = () => {
           )}
 
           <div className="admin-sticky-savebar">
-            <span className="admin-hint">
-              {hasUnsavedChanges
-                ? "You have unsaved draft changes."
-                : "All changes are synced with the active portfolio."}
+            <span
+              className="admin-hint"
+              style={
+                saveStatus
+                  ? { color: saveStatus.type === "error" ? "#fecaca" : "#bbf7d0" }
+                  : undefined
+              }
+            >
+              {saveStatus
+                ? saveStatus.text
+                : hasUnsavedChanges
+                  ? "You have unsaved draft changes."
+                  : "All changes are synced with the active portfolio."}
             </span>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               {hasUnsavedChanges && (
